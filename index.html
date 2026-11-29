@@ -1217,9 +1217,12 @@ function renderTeam() {
       <div style="flex:1;min-height:${chartH}px;position:relative;"><canvas id="${canvasId}"></canvas></div>`;
     vtypeContainer.appendChild(div);
 
+    const cvEl = div.querySelector('canvas');
     requestAnimationFrame(() => {
-      const ctx = document.getElementById(canvasId)?.getContext('2d');
-      if (!ctx) return;
+      /* ใช้ canvas ของรอบนี้เท่านั้น — ถ้าวาดซ้ำเร็ว ๆ canvas เก่าถูกแทนที่แล้วให้ข้าม (กัน Canvas is already in use) */
+      if (!cvEl.isConnected) return;
+      destroyChart(`team-vtype-${vi}`);
+      const ctx = cvEl.getContext('2d');
       charts[`team-vtype-${vi}`] = new Chart(ctx, {
         type:'bar',
         data: {
@@ -1324,9 +1327,11 @@ function renderTeam() {
       <div style="height:${CHART_H}px;position:relative;"><canvas id="${canvasId}"></canvas></div>`;
     avgContainer.appendChild(div);
 
+    const cvEl = div.querySelector('canvas');
     requestAnimationFrame(() => {
-      const ctx = document.getElementById(canvasId)?.getContext('2d');
-      if (!ctx) return;
+      if (!cvEl.isConnected) return;
+      destroyChart(`team-avgbar-${si}`);
+      const ctx = cvEl.getContext('2d');
       const sharedOpts = {
         responsive:true, maintainAspectRatio:false, indexAxis:'y',
         scales:{
