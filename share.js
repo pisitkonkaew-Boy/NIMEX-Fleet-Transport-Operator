@@ -6,7 +6,7 @@
 'use strict';
 var GC = { A: '#123f8c', B: '#6e93d6', C: '#d4a72c', D: '#d9822b', F: '#b8334a' };
 var GE = { A: '🔵', B: '🟦', C: '🟡', D: '🟠', F: '🔴' }, MD = ['1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣','🔟'];
-var GOOD = '#1a9e5f', BAD = '#b8334a', MINV = 5;
+var GOOD = '#1d57b8', BAD = '#b8334a', MINV = 5;
 var X = { an: { l: 'กำไรสุทธิเฉลี่ย/คัน', money: 1, dir: 1 }, pp: { l: '% รถกำไร', pct: 1, dir: 1 }, p7: { l: '% รถคงเหลือ ≥ เกณฑ์', pct: 1, dir: 1 } };
 var BWK = ['an', 'pp', 'p7'];
 var SECS = [['kpi', '8 ตัวหลัก'], ['zone', 'ผลรายโซน'], ['dc', 'DC กำไรเฉลี่ย/คันต่ำสุด 10 อันดับ'], ['type', 'แยกชนิดรถ'], ['debt', 'รถรอปรับสภาพหนี้']]
@@ -94,7 +94,7 @@ var STC = { back: '#123f8c', newop: '#6e93d6', newwait: '#9fb6de', gone: '#b8334
 function diffTxt(t) {
   if (!Number.isFinite(t.prev)) return 'ไม่มีช่วงก่อนหน้า';
   var s = (t.diff > 0 ? '+' : t.diff < 0 ? '−' : '±') + (t.m.money ? fmtK(Math.abs(t.diff)) : nf(Math.abs(t.diff))) + (Number.isFinite(t.pct) && !t.m.share ? ' (' + (t.pct > 0 ? '+' : '') + t.pct.toFixed(1) + '%)' : '');
-  return (t.good === null ? '' : t.good ? '🟢 ' : '🔴 ') + s;
+  return (t.good === null ? '' : t.good ? '🔵 ' : '🔴 ') + s;
 }
 function summaryText() {
   var P = period(), L = ['🚚 NIMEX Transport Operator · รถร่วม', '🗓️ ' + P.curLabel + '  |  📍 ' + scopeText(), P.prevLabel ? '↔️ เทียบ ' + P.prevLabel : '↔️ ไม่มีช่วงก่อนหน้า', '⚙️ ' + otherFilters()], sec = function (t) { L.push(''); L.push(t); };
@@ -106,8 +106,8 @@ function summaryText() {
   BWK.forEach(function (id) {
     if (!picked['bw_' + id]) return; var B = bwData(P, id), f = function (s) { return X[id].money ? nf(s[id]) + ' บาท' : p1(s[id]); };
     sec('🏅 ดีสุด/แย่สุด · ' + X[id].l);
-    B.dc.best.forEach(function (s) { L.push('🟢 ' + s.d + ': ' + f(s)); }); B.dc.worst.forEach(function (s) { L.push('🔴 ' + s.d + ': ' + f(s)); });
-    L.push('โซน:'); B.zn.best.forEach(function (s) { L.push('🟢 ' + s.z + ': ' + f(s)); }); B.zn.worst.forEach(function (s) { L.push('🔴 ' + s.z + ': ' + f(s)); });
+    B.dc.best.forEach(function (s) { L.push('🔵 ' + s.d + ': ' + f(s)); }); B.dc.worst.forEach(function (s) { L.push('🔴 ' + s.d + ': ' + f(s)); });
+    L.push('โซน:'); B.zn.best.forEach(function (s) { L.push('🔵 ' + s.z + ': ' + f(s)); }); B.zn.worst.forEach(function (s) { L.push('🔴 ' + s.z + ': ' + f(s)); });
   });
   return L.join('\n');
 }
@@ -203,11 +203,11 @@ function infographic(logo) {
   s += '<rect x="' + (W - 330) + '" y="34" width="302" height="52" rx="26" fill="#d4af37"/>' + T(W - 179, 68, '📍 ' + sc, { fs: 20, fw: 600, c: '#0a2a5e', a: 'middle' });
   var gap = 12, n = K.length, cw = (W - 56 - gap * (n - 1)) / n, cy = 140, chh = 160;
   K.forEach(function (t, i) {
-    var x = 28 + i * (cw + gap), dc = t.good === null ? '#cfdcf2' : t.good ? '#5fe0a0' : '#ff8a98', neg = (t.m.id === 'net' || t.m.id === 'an') && t.v < 0;
+    var x = 28 + i * (cw + gap), dc = t.good === null ? '#cfdcf2' : t.good ? '#8fb8ff' : '#ff8a98', neg = (t.m.id === 'net' || t.m.id === 'an') && t.v < 0;
     s += '<g transform="translate(' + x + ' ' + cy + ')"><rect width="' + cw + '" height="' + chh + '" rx="16" fill="#0a2a5e"/><rect y="' + (chh - 6) + '" width="' + cw + '" height="6" rx="3" fill="#d4af37"/>';
     s += T(cw / 2, 34, t.l, { fs: 15, fw: 500, c: '#f0d57a', a: 'middle' }) + T(cw / 2, 88, t.m.money ? money(t.v) : nf(t.v), { fs: 38, fw: 600, c: neg ? '#ff9aa8' : '#fff', a: 'middle' });
     s += T(cw / 2, 118, t.m.share && t.n ? (t.v / t.n * 100).toFixed(1) + '% ของทั้งหมด' : (t.m.money ? 'บาท' + (t.m.id === 'ar' || t.m.id === 'an' ? '/คัน' : '') : 'คัน'), { fs: 13, c: '#cfdcf2', a: 'middle' });
-    s += T(cw / 2, 142, Number.isFinite(t.prev) ? (t.diff > 0 ? '▲ ' : t.diff < 0 ? '▼ ' : '') + diffTxt(t).replace(/^🟢 |^🔴 /, '') : 'ไม่มีช่วงก่อนหน้า', { fs: 14, fw: 600, c: Number.isFinite(t.prev) ? dc : '#cfdcf2', a: 'middle' });
+    s += T(cw / 2, 142, Number.isFinite(t.prev) ? (t.diff > 0 ? '▲ ' : t.diff < 0 ? '▼ ' : '') + diffTxt(t).replace(/^🔵 |^🔴 /, '') : 'ไม่มีช่วงก่อนหน้า', { fs: 14, fw: 600, c: Number.isFinite(t.prev) ? dc : '#cfdcf2', a: 'middle' });
     s += '</g>';
   });
   var top = cy + chh + 20, pw = (W - 56 - 20) / 2, ph = (H - top - 52 - 20) / 2, xs = [28, 28 + pw + 20], ys = [top, top + ph + 20];
@@ -240,7 +240,7 @@ function infographic(logo) {
 }
 function sections(P) {
   var out = [];
-  if (picked.kpi) out.push({ k: 'kpi', t: '8 ตัวหลัก', head: ['ตัวชี้วัด', 'ช่วงนี้', 'ช่วงก่อนหน้า', 'ผลต่าง'], rows: kpiData(P).map(function (t) { return [t.l, nf(t.v), Number.isFinite(t.prev) ? nf(t.prev) : '–', (Number.isFinite(t.diff) && t.diff > 0 ? '▲ ' : Number.isFinite(t.diff) && t.diff < 0 ? '▼ ' : '') + diffTxt(t).replace(/^🟢 |^🔴 /, '')]; }), tone: kpiData(P).map(function (t) { return t.good; }) });
+  if (picked.kpi) out.push({ k: 'kpi', t: '8 ตัวหลัก', head: ['ตัวชี้วัด', 'ช่วงนี้', 'ช่วงก่อนหน้า', 'ผลต่าง'], rows: kpiData(P).map(function (t) { return [t.l, nf(t.v), Number.isFinite(t.prev) ? nf(t.prev) : '–', (Number.isFinite(t.diff) && t.diff > 0 ? '▲ ' : Number.isFinite(t.diff) && t.diff < 0 ? '▼ ' : '') + diffTxt(t).replace(/^🔵 |^🔴 /, '')]; }), tone: kpiData(P).map(function (t) { return t.good; }) });
   if (picked.zone) out.push({ k: 'zone', t: 'ผลรายโซน (ทุกโซน)', head: ['โซน', 'คัน', 'รายได้รวม', 'กำไรสุทธิรวม', 'เฉลี่ย/คัน', '% รถกำไร', '% ≥ ' + nf(k6().param), '% รถขาดทุน'], rows: zoneData(P).map(function (z) { return [z.z, nf(z.n), nf(z.rev), nf(z.net), nf(z.an), p1(z.pp), p1(z.p7), p1(z.loss)]; }) });
   if (picked.dc) out.push({ k: 'dc', t: 'DC กำไรเฉลี่ย/คันต่ำสุด 10 อันดับ (≥ ' + MINV + ' คัน)', head: ['#', 'DC', 'โซน', 'คัน', 'กำไรสุทธิรวม', 'เฉลี่ย/คัน', '% รถกำไร', '% ≥ ' + nf(k6().param)], rows: dcWorst10(P).map(function (s, i) { return [i + 1, s.d, s.z, nf(s.n), nf(s.net), nf(s.an), p1(s.pp), p1(s.p7)]; }) });
   if (picked.type) out.push({ k: 'type', t: 'แยกชนิดรถ', head: ['ชนิดรถ', 'คัน', 'รายได้รวม', 'กำไรสุทธิรวม', 'เฉลี่ย/คัน', '% รถกำไร', '% ≥ ' + nf(k6().param)], rows: typeData(P).map(function (s) { return [s.name, nf(s.n), nf(s.rev), nf(s.net), nf(s.an), p1(s.pp), p1(s.p7)]; }) });
@@ -321,6 +321,21 @@ function doPptx() {
 
 
 /* ---------- หน้าต่างแชร์ ---------- */
+/* ---------- ผลราย DC (A4 แนวตั้ง): ใช้ dcRanked / st เดิม ไม่คำนวณใหม่ ---------- */
+function dcPageList(ids) {
+  var P = period(), cur = dcRanked(P), pm = {}, C = st(P.cur), R = P.prev ? st(P.prev) : null, g = k6().grade;
+  if (P.prev) dcData({ cur: P.prev }).forEach(function (s) { pm[s.d] = s; });
+  return logoData().then(function (lg) {
+    return ids.map(function (id) {
+      var m = X[id], f = function (o) { return o && Number.isFinite(o[id]) ? o[id] : null; }, gOn = id === 'p7' && gradesOn();
+      return { file: 'DC-' + id, sys: 'Fleet Transport Operator', kpi: { name: id === 'p7' ? '% รถคงเหลือ ≥ ' + nf(k6().param) + ' บาท' : m.l, dim: scopeText(), unit: m.pct ? '%' : 'baht', dec: m.pct ? 1 : 0, dir: m.dir,
+          grade: gOn ? grade : null, critTxt: gOn ? 'เกรด A ≥' + g.A + ' · B ≥' + g.B + ' · C ≥' + g.C + ' · D ≥' + g.D : '' },
+        period: { th: MP().view.span === 'month' ? 'ประจำเดือน' : 'ประจำงวด', label: P.curLabel, prev: P.prevLabel }, total: { v: f(C), pv: R ? f(R) : null },
+        rows: cur.map(function (s) { return { name: s.name, v: f(s), n: s.n, pv: P.prev ? f(pm[s.d]) : null }; }), unitN: 'คัน', logo: lg, fontCss: fontCss(), note: 'เฉพาะ DC ที่มี ≥ ' + MINV + ' คัน' };
+    });
+  });
+}
+function nxdcBox() { if (!window.NXDC) return; var h = document.querySelector('#fts-body .fts-btns'); if (h) NXDC.ui(h, { kpis: BWK.map(function (id) { return [id, X[id].l]; }), build: dcPageList, save: function (n, b) { download(b, n); }, stamp: fname, say: say }); }
 function render() {
   var P = period();
   $('fts-body').innerHTML =
@@ -330,6 +345,7 @@ function render() {
     '<div class="fts-btns"><button type="button" data-act="xlsx">Excel</button><button type="button" data-act="pptx">PowerPoint</button><button type="button" data-act="png">รูป PNG ยาว</button></div>' +
     '<label class="fts-h" for="fts-text">ข้อความสรุป (คัดลอกไปวาง LINE / อีเมล)</label><textarea id="fts-text" rows="9">' + E(summaryText()) + '</textarea>' +
     '<div class="fts-btns"><button type="button" class="alt" data-act="copy">คัดลอกข้อความ</button></div><p class="fts-msg" id="fts-msg" role="status"></p>';
+  nxdcBox();
 }
 function open() { if (!MP() || !MP().cur) return; $('fts').hidden = false; render(); }
 function close() { $('fts').hidden = true; }
