@@ -169,10 +169,12 @@ function pidx(k) {
   var p = FP(), sig = p.keys.join(',') + '|' + p.cur; if (sig !== PIDXK) { PIDX = {}; PIDXK = sig; }
   if (PIDX[k]) return PIDX[k];
   var o = {}; p.stage(k).rows.forEach(function (r) {
-    var q = pq(r.plate), x = o[q] || (o[q] = { plate: r.plate, dc: [], code: [], rev: 0, net: 0, carry: 0 });
+    var q = pq(r.plate), x = o[q] || (o[q] = { plate: r.plate, dc: [], code: [], rev: 0, net: 0, carry: 0, parts: [] });
     var d = String(r.dc_name || '').replace(/\s+/g, ' ').trim(); if (x.dc.indexOf(d) < 0) x.dc.push(d);
     var c = String(r.dc_code || '').trim(); if (c && x.code.indexOf(c) < 0) x.code.push(c);
     x.rev += r.total_revenue || 0; x.net += r.net_balance || 0; x.carry += r.carry_over || 0;
+    var pt = x.parts.filter(function (y) { return y.code === c && y.dc === d; })[0]; if (!pt) x.parts.push(pt = { code: c, dc: d, rev: 0, net: 0, carry: 0 });
+    pt.rev += r.total_revenue || 0; pt.net += r.net_balance || 0; pt.carry += r.carry_over || 0;
   });
   return (PIDX[k] = o);
 }
@@ -222,15 +224,16 @@ function matrixHtml(L, ks) {
   return '<table class="fl-t vw-mx"><thead><tr><th>ทะเบียน</th><th>DC</th><th class="text-right">ติดลบ</th>' + ks.map(function (k) { return '<th class="text-right">' + E(shortK(k)) + '</th>'; }).join('') + '</tr></thead><tbody>' +
     L.map(function (x) { var q = pq(x.plate); return '<tr class="fl-click' + (STK.sel === q ? ' vw-sel' : '') + '" data-q="' + E(q) + '" data-dc="' + E(x.dc) + '"><td><b>' + E(x.plate) + '</b></td><td>' + E(x.dc) + '</td><td class="text-right' + (x.n >= 4 ? ' fl-bad' : '') + '">' + x.n + ' งวด</td>' +
       plateHist(q, ks).map(function (h) { return h.x ? '<td class="text-right' + (h.x.net < 0 ? ' fl-bad' : '') + (h.x.rev > 0 ? '' : ' vw-norev') + '"' + (h.x.rev > 0 ? '' : ' title="ไม่มีรายได้งวดนี้"') + '>' + nf(h.x.net) + '</td>' : '<td class="text-right fl-note">·</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' +
-    '<p class="fl-note">ตัวเลข = คงเหลือสุทธิรายงวด (บาท) · สีแดง = ติดลบ · ตัวเอียง = งวดที่ไม่มีรายได้ (ไม่นับใน “ติดลบติดต่อกัน”) · “·” = ไม่มีในไฟล์งวดนั้น</p>';
+    '<p class="fl-note">ตัวเลข = คงเหลือสุทธิรายงวด (บาท) รวมทุกรหัสรถของทะเบียน · สีแดง = ติดลบ · ตัวเอียง = งวดที่ไม่มีรายได้ (ไม่นับใน “ติดลบติดต่อกัน”) · “·” = ไม่มีในไฟล์งวดนั้น</p>';
 }
 function plateCard(q, ks, AP) {
   var H = plateHist(q, ks), has = H.filter(function (h) { return h.x; }), neg = has.filter(function (h) { return h.x.net < 0; }).length;
   var sum = function (f) { return has.reduce(function (a, h) { return a + h.x[f]; }, 0); }, last = has.length ? has[has.length - 1].x : null;
   return '<div class="fl-imp" id="stk-card" style="margin:0 0 12px"><div class="fl-row" style="justify-content:space-between;align-items:center;margin-top:0"><b style="font-size:15px">🚚 ' + E(AP[q] || q) + '</b><span><button type="button" class="btn btn-gold" id="stk-pxlsx"' + (has.length ? '' : ' disabled') + '>⬇️ Excel ทะเบียนนี้</button> <button type="button" class="btn" id="stk-close">ปิด</button></span></div>' +
     '<p class="fl-note">' + E(shortK(ks[0])) + ' – ' + E(shortK(ks[ks.length - 1])) + ' · มีข้อมูล ' + has.length + '/' + ks.length + ' งวด · ติดลบ ' + neg + ' งวด · รายได้รวม ' + nf(sum('rev')) + ' · คงเหลือสุทธิรวม ' + nf(sum('net')) + (last ? ' · ยอดยกมาล่าสุด ' + nf(last.carry) : '') + '</p>' +
+    (has.some(function (h) { return h.x.parts.length > 1; }) ? '<p class="fl-note">ทะเบียนนี้มีมากกว่า 1 รหัสรถ/DC ในบางงวด จึงแสดงแยกบรรทัด · รายชื่อด้านล่างนับเฉพาะรหัสที่มีรายได้ในงวดนั้น</p>' : '') +
     '<div style="overflow-x:auto;max-height:60vh"><table class="fl-t"><thead><tr><th>งวด</th><th>DC</th><th>รหัสรถ</th><th class="text-right">รายได้</th><th class="text-right">คงเหลือสุทธิ</th><th class="text-right">ยอดยกมา</th><th>ผล</th></tr></thead><tbody>' +
-    H.slice().reverse().map(function (h) { var x = h.x; return x ? '<tr><td>' + E(FP().label(h.k, true)) + '</td><td>' + E(x.dc.join(' / ')) + '</td><td>' + E(x.code.join(' / ')) + '</td>' + moneyTd(x.rev) + moneyTd(x.net, x.net < 0) + moneyTd(x.carry) + '<td' + (x.net < 0 ? ' class="fl-bad"' : '') + '>' + resL(x) + '</td></tr>' : '<tr><td>' + E(FP().label(h.k, true)) + '</td><td colspan="6" class="fl-note">ไม่มีข้อมูลงวดนี้</td></tr>'; }).join('') +
+    H.slice().reverse().map(function (h) { var x = h.x; return x ? x.parts.map(function (y, i) { return '<tr>' + (i ? '' : '<td rowspan="' + x.parts.length + '">' + E(FP().label(h.k, true)) + '</td>') + '<td>' + E(y.dc) + '</td><td>' + E(y.code) + '</td>' + moneyTd(y.rev) + moneyTd(y.net, y.net < 0) + moneyTd(y.carry) + '<td' + (y.net < 0 ? ' class="fl-bad"' : '') + '>' + resL(y) + '</td></tr>'; }).join('') : '<tr><td>' + E(FP().label(h.k, true)) + '</td><td colspan="6" class="fl-note">ไม่มีข้อมูลงวดนี้</td></tr>'; }).join('') +
     '</tbody><tfoot><tr><td colspan="3">รวม ' + has.length + ' งวด</td>' + moneyTd(sum('rev')) + moneyTd(sum('net'), sum('net') < 0) + '<td></td><td></td></tr></tfoot></table></div></div>';
 }
 /* ---------- ส่งออก Excel ---------- */
@@ -250,7 +253,7 @@ function streakXlsx(L, b, ks) {
   var ws = XLSX.utils.aoa_to_sheet(aoa); fmtCols(ws, ['F', 'G'], 6, n + 1);
   ws['!cols'] = [{ wch: 13 }, { wch: 26 }, { wch: 11 }, { wch: 30 }, { wch: 12 }, { wch: 16 }, { wch: 16 }]; ws['!autofilter'] = { ref: 'A5:G' + n };
   /* ชีต 2: ตารางทุกงวด */
-  var m = [['คงเหลือสุทธิรายงวด (บาท) · รถที่ติดลบงวดนี้ ' + L.length + ' คัน · ' + rng], ['ช่องว่าง = ไม่มีในไฟล์งวดนั้น · ยอดรวมทุก DC ของทะเบียนนั้น · รวมงวดที่ไม่มีรายได้ (ดูชีต รายงวดรายคัน)'], [], ['ทะเบียน', 'DC', 'ติดลบติดต่อกัน (งวด)'].concat(ks.map(shortK)).concat(['รวมช่วงนี้', 'จำนวนงวดที่ติดลบ'])];
+  var m = [['คงเหลือสุทธิรายงวด (บาท) · รถที่ติดลบงวดนี้ ' + L.length + ' คัน · ' + rng], ['ช่องว่าง = ไม่มีในไฟล์งวดนั้น · รวมทุกรหัสรถ/DC ของทะเบียน รวมงวดและรหัสที่ไม่มีรายได้ จึงอาจต่างจาก คงเหลือสุทธิงวดนี้ ในชีตแรก (ดูแยกบรรทัดในชีต รายงวดรายคัน)'], [], ['ทะเบียน', 'DC', 'ติดลบติดต่อกัน (งวด)'].concat(ks.map(shortK)).concat(['รวมช่วงนี้', 'จำนวนงวดที่ติดลบ'])];
   L.forEach(function (x, i) { var hs = plateHist(pq(x.plate), ks), r = 5 + i, a = colL(3), z = colL(2 + ks.length);
     m.push([x.plate, x.dc, x.n].concat(hs.map(function (h) { return h.x ? r2(h.x.net) : null; })).concat([{ t: 'n', f: 'SUM(' + a + r + ':' + z + r + ')', v: r2(hs.reduce(function (s, h) { return s + (h.x ? h.x.net : 0); }, 0)) }, { t: 'n', f: 'COUNTIF(' + a + r + ':' + z + r + ',"<0")', v: hs.filter(function (h) { return h.x && h.x.net < 0; }).length }])); });
   var ws2 = XLSX.utils.aoa_to_sheet(m), lastC = colL(3 + ks.length); fmtCols(ws2, ks.map(function (k, i) { return colL(3 + i); }).concat([lastC]), 5, 4 + L.length);
@@ -258,7 +261,7 @@ function streakXlsx(L, b, ks) {
   ws2['!freeze'] = { xSplit: 1, ySplit: 4 }; ws2['!views'] = [{ state: 'frozen', xSplit: 1, ySplit: 4 }];
   /* ชีต 3: รายงวดรายคัน */
   var d = [['รายงวดรายคัน · รถที่ติดลบงวดนี้ ' + L.length + ' คัน · ' + rng], [], ['ทะเบียน', 'งวด', 'รหัสงวด', 'DC', 'รหัสรถ', 'รายได้', 'คงเหลือสุทธิ', 'ยอดยกมา', 'ผล']];
-  L.forEach(function (x) { plateHist(pq(x.plate), ks).forEach(function (h) { var y = h.x; d.push(y ? [x.plate, p.label(h.k, true), h.k, y.dc.join(' / '), y.code.join(' / '), r2(y.rev), r2(y.net), r2(y.carry), resL(y)] : [x.plate, p.label(h.k, true), h.k, '', '', null, null, null, 'ไม่มีในไฟล์']); }); });
+  L.forEach(function (x) { plateHist(pq(x.plate), ks).forEach(function (h) { if (!h.x) { d.push([x.plate, p.label(h.k, true), h.k, '', '', null, null, null, 'ไม่มีในไฟล์']); return; } h.x.parts.forEach(function (y) { d.push([x.plate, p.label(h.k, true), h.k, y.dc, y.code, r2(y.rev), r2(y.net), r2(y.carry), resL(y)]); }); }); });
   var ws3 = XLSX.utils.aoa_to_sheet(d); fmtCols(ws3, ['F', 'G', 'H'], 4, d.length);
   ws3['!cols'] = [{ wch: 13 }, { wch: 24 }, { wch: 11 }, { wch: 26 }, { wch: 14 }, { wch: 13 }, { wch: 13 }, { wch: 13 }, { wch: 10 }]; ws3['!autofilter'] = { ref: 'A3:I' + d.length };
   var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'ติดลบงวดนี้'); XLSX.utils.book_append_sheet(wb, ws2, 'ทุกงวด'); XLSX.utils.book_append_sheet(wb, ws3, 'รายงวดรายคัน');
@@ -267,10 +270,10 @@ function streakXlsx(L, b, ks) {
 function plateXlsx(q, ks) {
   if (!window.XLSX) { alert('โหลดตัวส่งออก Excel ไม่สำเร็จ ลองรีเฟรชหน้า'); return; }
   var p = FP(), AP = allPlates(), pl = AP[q] || q, H = plateHist(q, ks);
-  var d = [['ทะเบียน ' + pl + ' · ' + shortK(ks[0]) + ' – ' + shortK(ks[ks.length - 1])], ['ยอดรวมทุก DC ของทะเบียนนี้ · ส่งออก ' + new Date().toLocaleString('th-TH')], [], ['งวด', 'รหัสงวด', 'DC', 'รหัสรถ', 'รายได้', 'คงเหลือสุทธิ', 'ยอดยกมา', 'ผล']];
-  H.forEach(function (h) { var y = h.x; d.push(y ? [p.label(h.k, true), h.k, y.dc.join(' / '), y.code.join(' / '), r2(y.rev), r2(y.net), r2(y.carry), resL(y)] : [p.label(h.k, true), h.k, '', '', null, null, null, 'ไม่มีในไฟล์']); });
+  var d = [['ทะเบียน ' + pl + ' · ' + shortK(ks[0]) + ' – ' + shortK(ks[ks.length - 1])], ['แยกบรรทัดตามรหัสรถ/DC · ส่งออก ' + new Date().toLocaleString('th-TH')], [], ['งวด', 'รหัสงวด', 'DC', 'รหัสรถ', 'รายได้', 'คงเหลือสุทธิ', 'ยอดยกมา', 'ผล']];
+  H.forEach(function (h) { if (!h.x) { d.push([p.label(h.k, true), h.k, '', '', null, null, null, 'ไม่มีในไฟล์']); return; } h.x.parts.forEach(function (y) { d.push([p.label(h.k, true), h.k, y.dc, y.code, r2(y.rev), r2(y.net), r2(y.carry), resL(y)]); }); });
   var n = d.length, has = H.filter(function (h) { return h.x; }), s = function (f) { return r2(has.reduce(function (a, h) { return a + h.x[f]; }, 0)); };
-  d.push(['รวม', '', '', '', { t: 'n', f: 'SUM(E5:E' + n + ')', v: s('rev') }, { t: 'n', f: 'SUM(F5:F' + n + ')', v: s('net') }, '', { t: 'n', f: 'COUNTIF(F5:F' + n + ',"<0")', v: has.filter(function (h) { return h.x.net < 0; }).length }]);
+  d.push(['รวม', '', '', '', { t: 'n', f: 'SUM(E5:E' + n + ')', v: s('rev') }, { t: 'n', f: 'SUM(F5:F' + n + ')', v: s('net') }, '', '']);
   var ws = XLSX.utils.aoa_to_sheet(d); fmtCols(ws, ['E', 'F', 'G'], 5, n + 1);
   ws['!cols'] = [{ wch: 24 }, { wch: 11 }, { wch: 26 }, { wch: 14 }, { wch: 13 }, { wch: 13 }, { wch: 13 }, { wch: 10 }];
   var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'รายงวด');
