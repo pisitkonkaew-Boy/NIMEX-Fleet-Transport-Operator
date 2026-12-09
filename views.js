@@ -161,8 +161,27 @@ function renderStreak() {
   box.innerHTML = '<div class="chart-card vw-streak"><div class="chart-title">⏳ ติดลบต่อเนื่อง · เริ่มติดลบตั้งแต่งวดไหน <small class="fl-note">(คงเหลือสุทธิรายงวด &lt; 0 ติดต่อกันจนถึง ' + E(p.spanLabel(p.cur, 'round')) + ')</small></div>' +
     (p.keys.length < 2 ? '<div class="fl-warn">มีข้อมูล ' + p.keys.length + ' งวด — เติมไฟล์ย้อนหลังเพื่อหางวดแรกที่เริ่มติดลบ</div>' : '') +
     '<div class="vw-buckets">' + Object.keys(b).map(function (k, i) { return '<div class="vw-bk' + (i >= 2 && b[k] ? ' bad' : '') + '"><b>' + b[k] + '</b><span>ติดลบ ' + k + '</span></div>'; }).join('') + '</div>' +
+    '<div class="fl-bar"><button type="button" class="btn btn-gold" id="vw-streak-xlsx"' + (L.length ? '' : ' disabled') + '>⬇️ Excel รายชื่อรถที่ติดลบ</button><span class="fl-note">' + nf(L.length) + ' คัน · ตามตัวกรองด้านบน</span></div>' +
     '<details class="fl-list"' + (L.length <= 30 ? ' open' : '') + '><summary>รายชื่อรถที่ติดลบงวดนี้ (' + L.length + ' คัน)</summary><div style="overflow-x:auto"><table class="fl-t"><thead><tr><th>ทะเบียน</th><th>DC</th><th>โซน</th><th>เริ่มติดลบตั้งแต่งวด</th><th class="text-right">ติดลบติดต่อกัน</th><th class="text-right">คงเหลือสุทธิงวดนี้</th><th class="text-right">ยอดยกมา (สะสม)</th></tr></thead><tbody>' +
     L.map(function (x) { return '<tr><td><b>' + E(x.plate) + '</b></td><td>' + E(x.dc) + '</td><td>' + E(x.zone) + '</td><td>' + E(p.label(x.from, true)) + (x.first && p.keys.length ? ' <span class="fl-note">(งวดแรกที่มีข้อมูล)</span>' : '') + '</td><td class="text-right' + (x.n >= 4 ? ' fl-bad' : '') + '"><b>' + x.n + '</b> งวด</td><td class="text-right fl-bad">' + nf(x.net) + '</td><td class="text-right">' + nf(x.carry) + '</td></tr>'; }).join('') + '</tbody></table></div></details></div>';
+  var xb = $('vw-streak-xlsx'); if (xb) xb.onclick = function () { streakXlsx(L, b); };
+}
+/* ส่งออก Excel รายชื่อรถที่ติดลบงวดนี้ — คอลัมน์ตามตารางบนหน้า ตัวเลขเป็นตัวเลขจริง (บาท) */
+function streakXlsx(L, b) {
+  if (!window.XLSX) { alert('โหลดตัวส่งออก Excel ไม่สำเร็จ ลองรีเฟรชหน้า'); return; }
+  var p = FP(), H = ['ทะเบียน', 'DC', 'โซน', 'เริ่มติดลบตั้งแต่งวด', 'ติดลบติดต่อกัน (งวด)', 'คงเหลือสุทธิงวดนี้', 'ยอดยกมา (สะสม)'];
+  var aoa = [['รายชื่อรถที่ติดลบงวดนี้ (' + L.length + ' คัน) · ' + p.spanLabel(p.cur, 'round')],
+    ['คงเหลือสุทธิรายงวด < 0 ติดต่อกันจนถึงงวดนี้ · ตามตัวกรองด้านบน' + (ZONE ? ' (โซน ' + ZONE + ')' : '') + ' · ส่งออก ' + new Date().toLocaleString('th-TH')],
+    [Object.keys(b).map(function (k) { return 'ติดลบ ' + k + ': ' + b[k]; }).join(' · ')], [], H];
+  L.forEach(function (x) { aoa.push([x.plate, x.dc, x.zone, p.label(x.from, true) + (x.first && p.keys.length ? ' (งวดแรกที่มีข้อมูล)' : ''), x.n, Math.round(x.net * 100) / 100, Math.round(x.carry * 100) / 100]); });
+  var n = aoa.length; var sum = function (f) { return Math.round(L.reduce(function (a, x) { return a + x[f]; }, 0) * 100) / 100; };
+  aoa.push(['รวม', '', '', '', '', { t: 'n', f: 'SUM(F6:F' + n + ')', v: sum('net') }, { t: 'n', f: 'SUM(G6:G' + n + ')', v: sum('carry') }]);
+  var ws = XLSX.utils.aoa_to_sheet(aoa);
+  for (var r = 5; r <= n; r++) ['F', 'G'].forEach(function (c) { var cell = ws[c + (r + 1)]; if (cell) cell.z = '#,##0;-#,##0;0'; });
+  ws['!cols'] = [{ wch: 13 }, { wch: 26 }, { wch: 11 }, { wch: 30 }, { wch: 12 }, { wch: 16 }, { wch: 16 }];
+  ws['!autofilter'] = { ref: 'A5:G' + n };
+  var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'ติดลบงวดนี้');
+  XLSX.writeFile(wb, 'NIMEX-รถติดลบงวดนี้-' + p.cur + (ZONE ? '-' + ZONE : '') + '.xlsx');
 }
 
 /* ---------- เริ่ม ---------- */
